@@ -3,25 +3,28 @@ on:
   workflow_dispatch:
     inputs:
       runson:
+        description: 'Runner label to run the job on'
         required: true
-        default: 'ubuntu-latest'    
+        default: 'ubuntu-latest'
       arg1:
+        description: 'First argument passed to build.sh'
         required: true
         default: 'ci'
       arg2:
+        description: 'Second argument passed to build.sh (optional)'
         default: ''
       arg3:
+        description: 'Third argument passed to build.sh (optional)'
         default: ''
       arg4:
+        description: 'Fourth argument passed to build.sh (optional)'
         default: ''
       arg5:
+        description: 'Fifth argument passed to build.sh (optional)'
         default: ''
       src:
+        description: 'Source archive in the S3 build bucket (e.g. project.tar.gz)'
         required: true
-        default: ''        
-  push:
-    tags:
-      - '*'
 
 # permission can be added at the job level or workflow level
 permissions:
@@ -32,26 +35,35 @@ jobs:
   build_flutter_apk:
     name: Build Flutter APK
     runs-on: "${{ inputs.runson }}"
+    timeout-minutes: 120
     container:
       image: apollo14lm/flutter:ci
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.ROLE_TO_ASSUME }}
           aws-region: ${{ secrets.AWS_REGION }}
+          mask-aws-account-id: true
 
       - name: Build and push
+        shell: bash
         env:
           BUCKET_PROJECT: ${{ secrets.BUCKET_PROJECT }}
           BUCKET_ARTIFACT: ${{ secrets.BUCKET_ARTIFACT }}
           SOURCE_FILE: ${{ inputs.src }}
+          ARG1: ${{ inputs.arg1 }}
+          ARG2: ${{ inputs.arg2 }}
+          ARG3: ${{ inputs.arg3 }}
+          ARG4: ${{ inputs.arg4 }}
+          ARG5: ${{ inputs.arg5 }}
         run: |
+          set -euo pipefail
           # Fix git dubious ownership error for Flutter SDK
           git config --global --add safe.directory /opt/flutter
-          
-          ./build.sh src ${{ inputs.arg1 }} ${{ inputs.arg2 }} \
-          ${{ inputs.arg3 }} ${{ inputs.arg4 }} ${{ inputs.arg5 }}
+          ./build.sh src "$ARG1" "$ARG2" "$ARG3" "$ARG4" "$ARG5"
